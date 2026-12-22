@@ -9,7 +9,7 @@
 3. **設定變數**（Worker → 設定 → 變數與密鑰）：
    - `NOTION_TOKEN`：類型「密鑰」，貼上整合的內部整合密鑰（和 festival-report 用的同一串就可以）
    - `NOTION_DATA_SOURCE_ID`：類型「純文字」，值 `42ffbfbd-d7bc-81ed-8cc0-000b7b03b76b`
-4. 把 Worker 網址（例如 `https://wordbank-submit.<帳號>.workers.dev`）填到 `index.html` 的 `SUBMIT_ENDPOINT`。
+4. 把 Worker 網址（例如 `https://wordbank-submit.rsp93050420.workers.dev`）填到 `index.html` 的 `SUBMIT_ENDPOINT`。
 
 ## 防濫用
 

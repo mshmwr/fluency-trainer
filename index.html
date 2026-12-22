@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>60 秒反應力訓練</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful game show, but tidy — a daily drill tool
+   IDEA: a variety-show buzzer round: big countdown ring, score lights up
+   PICTURE: the countdown ring + score is the hero; the tool opens ready to play
+   COLOUR and TYPE: show red ground, deep teal support, buzzer yellow accent; Noto Sans TC 900 titles
+   LAYOUT: red title band, tabs, one calm column of controls; ring centered during play */
+:root{color-scheme:light dark;--bg:light-dark(#fff8f1,#14100e);--card:light-dark(#ffffff,#211a17);--ink:light-dark(#1d1413,#f6ece6);--mute:light-dark(#6f605b,#b3a39c);--line:light-dark(#ecdcd2,#3a2e29);--red:#e2412b;--teal:light-dark(#0f5257,#5fc2c4);--yel:#ffc93c;--ok:light-dark(#18794e,#5bd49a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:8px 16px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(4vw,16px)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--red);color:#fff;padding:22px 0 0}
+.top h1{margin:0;font-weight:900;font-size:clamp(28px,6vw,40px);line-height:1.05;text-wrap:balance}
+.top p{margin:6px 0 16px;opacity:.92;font-size:15px}
+.tabs{display:flex;gap:4px;overflow-x:auto}
+.tabs button{flex:none;border:0;border-radius:12px 12px 0 0;background:rgba(255,255,255,.18);color:#fff;font-weight:700;padding:10px 14px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header class="top"><div class="wrap">
+  <h1>60 秒說出來</h1>
+  <p>選一個類別，時間內說出越多越好。卡住就打開抽屜找線索。</p>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="play" aria-selected="true">練習</button>
+    <button role="tab" data-tab="review" aria-selected="false">複習<span id="revN"></span></button>
+    <button role="tab" data-tab="mine" aria-selected="false">我的題庫</button>
+    <button role="tab" data-tab="log" aria-selected="false">紀錄</button>
+  </nav>
+</div></header>
+
+<style>
+main{padding:24px 0 60px}
+h2{font-size:20px;margin:0 0 12px;font-weight:700}
+.lbl{font-size:14px;color:var(--mute);margin:20px 0 8px;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-weight:500}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--bg)}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.custom{display:flex;gap:8px;margin-top:10px}
+.custom input,.ans input{flex:1;font-size:16px;min-height:44px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card)}
+.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:900;font-size:20px;width:100%;min-height:58px;margin-top:24px}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+</style>
+<main class="wrap">
+<section id="vSetup">
+  <h2>今天練什麼？</h2>
+  <div class="chips" id="cats"></div>
+  <div class="custom"><input id="customCat" placeholder="或自訂類別，例如：台北捷運站" aria-label="自訂類別"></div>
+  <div class="lbl">作答方式</div>
+  <div class="seg" id="modeSeg">
+    <button data-mode="voice" aria-pressed="true">說出聲＋點按計數</button>
+    <button data-mode="type" aria-pressed="false">打字</button>
+  </div>
+  <div class="lbl">時間</div>
+  <div class="seg" id="timeSeg">
+    <button data-t="30" aria-pressed="false">30 秒</button>
+    <button data-t="60" aria-pressed="true">60 秒</button>
+    <button data-t="90" aria-pressed="false">90 秒</button>
+  </div>
+  <p class="note">建議用「說出聲」：真正要練的是嘴巴即時反應。打字模式比較慢，但會自動對答案、列出漏掉的。</p>
+  <button class="go" id="start">開始</button>
+  <div class="row"><button id="browse">先瀏覽這個類別（看簡介）</button></div>
+</section>
+
+<style>
+.ring{position:relative;width:min(62vw,260px);aspect-ratio:1;margin:8px auto 0}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .sec{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .sec b{font-size:clamp(52px,14vw,76px);font-weight:900;line-height:1}
+.ring .sec span{font-size:14px;color:var(--mute)}
+.playhead{text-align:center}
+.playhead .cat{font-size:24px;font-weight:900;margin:0}
+.score{text-align:center;margin:14px 0}
+.score b{font-size:44px;font-weight:900;color:var(--red)}
+.tap{display:block;width:100%;min-height:96px;font-size:30px;font-weight:900;background:var(--yel);border-color:var(--yel);color:#1d1413;border-radius:20px}
+.tap:active{transform:scale(.98)}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.row>button{flex:1}
+.ans{display:flex;gap:8px}
+.ans button{background:var(--teal);border-color:var(--teal);color:var(--bg);font-weight:700}
+.said{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.said span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:15px}
+.said span.hit{border-color:var(--ok);color:var(--ok)}
+.drawers{background:var(--card);border:1.5px dashed var(--teal);border-radius:14px;padding:12px 14px;margin-top:12px}
+.drawers b{color:var(--teal)}
+.drawers ul{margin:6px 0 0;padding-left:20px}
+</style>
+<section id="vPlay" hidden>
+  <div class="playhead"><p class="cat" id="pCat"></p></div>
+  <div class="ring">
+    <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="10"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="var(--red)" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="0"/></svg>
+    <div class="sec"><b id="secs">60</b><span>秒</span></div>
+  </div>
+  <div class="score">已說出 <b id="cnt">0</b> 個</div>
+  <div id="voiceBox">
+    <button class="tap" id="plus">說出一個 ＋1</button>
+    <div class="row"><button id="minus">−1 修正</button><button id="hintBtn">打開抽屜（提示）</button></div>
+  </div>
+  <div id="typeBox" hidden>
+    <form class="ans" id="ansForm"><input id="ansIn" autocomplete="off" placeholder="輸入後按 Enter" aria-label="答案"><button>送出</button></form>
+    <div class="row"><button id="hintBtn2">打開抽屜（提示）</button></div>
+    <div class="said" id="said"></div>
+  </div>
+  <div class="drawers" id="drawers" hidden></div>
+  <div class="row"><button id="stop">提早結束</button></div>
+</section>
+
+<style>
+.big{font-size:clamp(34px,8vw,48px);font-weight:900;line-height:1.05;margin:0}
+.cmp{color:var(--mute);margin:6px 0 0}
+.cmp b{color:var(--ok)}
+.grp{margin-top:14px}
+.grp h3{font-size:15px;margin:0 0 6px;color:var(--teal)}
+.miss{display:flex;flex-wrap:wrap;gap:6px}
+.miss button{min-height:40px;padding:4px 12px;border-radius:999px;font-size:15px}
+.miss button[aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#1d1413;font-weight:700}
+.miss button.got{border-color:var(--ok);color:var(--ok)}
+.save{background:var(--teal);border-color:var(--teal);color:var(--bg);font-weight:700}
+.toast{color:var(--ok);font-size:14px;margin-top:8px}
+</style>
+<section id="vResult" hidden>
+  <p class="big" id="rBig"></p>
+  <p class="cmp" id="rCmp"></p>
+  <div id="rMine"></div>
+  <div id="rBankWrap">
+    <div class="lbl" id="rBankLbl"></div>
+    <label class="tg"><input type="checkbox" id="showDesc"> 顯示簡介</label>
+    <div id="rBank"></div>
+    <div class="row"><button class="save" id="saveRev">把標星的加入複習清單</button></div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div class="addbox">
+    <h3>加入個人題庫</h3>
+    <div id="candWrap"><p class="note">你答的這些不在題庫裡。確認是對的才勾選（勾選的詞沒有簡介，可在下方另外補）：</p><div class="miss" id="cand"></div></div>
+    <div class="custom"><textarea id="addW" rows="3" placeholder="一行一個，可加簡介：&#10;卡玉伯特：印象派，《巴黎街道，雨天》" aria-label="補充詞"></textarea></div>
+    <div class="custom"><input id="addD" placeholder="抽屜（選填），例如：印象派" aria-label="抽屜"></div>
+    <div class="row"><button class="save" id="addMine">加入個人題庫</button></div>
+    <div class="toast" id="toast2"></div>
+  </div>
+  <div class="row"><button class="go" id="again" style="margin-top:12px">同類別再一輪</button></div>
+  <div class="row"><button id="back">換類別</button></div>
+</section>
+
+<style>
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.card .q{flex:1 1 180px}
+.card .q small{display:block;color:var(--mute);font-size:13px}
+.card .w{font-size:20px;font-weight:900}
+.empty{color:var(--mute);background:var(--card);border-radius:14px;padding:20px;text-align:center}
+.bars .r{display:grid;grid-template-columns:7em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.bars .t{background:var(--line);border-radius:6px;height:14px;overflow:hidden}
+.bars .t i{display:block;height:100%;background:var(--red);border-radius:6px}
+.bars .n{text-align:right;font-weight:700;white-space:nowrap}
+.hist{font-size:14px;color:var(--mute)}
+</style>
+<section id="vReview" hidden>
+  <h2>明明知道卻沒想到的</h2>
+  <p class="note" style="margin-top:-6px">看類別與抽屜，先自己想，想到了再揭曉。記住了就移除。</p>
+  <div id="revList"></div>
+</section>
+<style>
+.addbox{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-top:22px}
+.addbox h3{margin:0 0 6px;font-size:17px}
+.mcat{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.mcat h3{margin:0 0 8px;font-size:17px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mcat h3 small{color:var(--mute);font-weight:400;font-size:13px}
+.wl{display:flex;flex-wrap:wrap;gap:6px}
+.wl span{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:999px;padding:0 4px 0 12px;font-size:15px}
+.wl span.sent{border-color:var(--ok)}
+.wl span button{min-height:36px;border:0;background:none;padding:0 8px;color:var(--mute)}
+.sub{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.sub .send{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.toast.err{color:var(--red)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.custom textarea{flex:1;font-size:16px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);resize:vertical}
+.tg{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:15px;cursor:pointer}
+.tg input{width:20px;height:20px;accent-color:var(--teal)}
+.it{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.it>button{flex:none;min-height:36px;padding:2px 12px;border-radius:999px;font-size:15px}
+.it>b{flex:none;font-weight:700;min-width:5.5em}
+.it>span{color:var(--mute);font-size:14px;line-height:1.45}
+.it>button[aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#1d1413;font-weight:700}
+.it>button.got{border-color:var(--ok);color:var(--ok)}
+.card .ds{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.bwhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.steps{margin:0 0 16px;padding-left:20px;color:var(--mute);font-size:14px}
+</style>
+<section id="vBrowse" hidden>
+  <div class="bwhead"><h2 id="bwTitle" style="margin:0"></h2><button id="bwBack">回到練習</button></div>
+  <p class="note" style="margin-top:0">先看過一遍再練。看的時候試著把名字和作品連在一起記。</p>
+  <div id="bwList"></div>
+</section>
+<section id="vMine" hidden>
+  <h2>我的題庫</h2>
+  <p class="note" style="margin-top:-6px">這裡的詞只存在這支手機的瀏覽器。想讓大家都能用，就提交到共用題庫，審核通過後會加進去。</p>
+  <ol class="steps"><li>按「送到共用題庫」，這個類別還沒提交過的詞會一起送出</li><li>綠框＝已提交過</li><li>送不出去時，可以按「複製提交內容」先存起來</li></ol>
+  <div id="mineList"></div>
+  <div class="addbox">
+    <h3>你的名字（選填）</h3>
+    <p class="note">會跟著提交一起送出，讓審核的人知道是誰貢獻的。</p>
+    <div class="custom"><input id="submitter" maxlength="50" placeholder="例如：Coco" aria-label="你的名字"><button id="saveName">儲存</button></div>
+    <label class="hp" aria-hidden="true">網站<input id="hpWebsite" tabindex="-1" autocomplete="off"></label>
+  </div>
+</section>
+<section id="vLog" hidden>
+  <h2>各類別最佳紀錄</h2>
+  <div class="bars" id="bars"></div>
+  <div class="lbl">最近 15 輪</div>
+  <div id="hist"></div>
+</section>
+</main>
+
+<script>
+{
+// 共用題庫申請的後台網址（Cloudflare Worker，程式在 worker/submit.js）。部署好 Worker 後把網址填在這裡。
+const SUBMIT_ENDPOINT='';
+const BANK={"畫家": {"文藝復興": [["達文西|達芬奇", "文藝復興全才，《蒙娜麗莎》《最後的晚餐》"], ["米開朗基羅", "西斯汀禮拜堂天頂畫、雕塑《大衛像》"], ["拉斐爾", "文藝復興三傑之一，《雅典學院》"], ["波提切利", "《維納斯的誕生》《春》"], ["提香", "威尼斯畫派大師，以色彩著稱，《烏爾比諾的維納斯》"], ["杜勒", "德國文藝復興版畫大師，木刻《犀牛》"]], "巴洛克": [["林布蘭", "荷蘭光影大師，《夜巡》"], ["魯本斯", "法蘭德斯巴洛克，豐腴人體與動感構圖"], ["卡拉瓦喬", "強烈明暗對比，《聖馬太蒙召》"], ["維梅爾|維米爾", "《戴珍珠耳環的少女》"], ["委拉斯奎茲", "西班牙宮廷畫家，《侍女》"]], "印象派・後印象派": [["莫內", "印象派代表，《印象・日出》、睡蓮系列"], ["馬奈", "現代繪畫先驅，《草地上的午餐》《奧林匹亞》"], ["雷諾瓦", "《煎餅磨坊的舞會》"], ["竇加", "芭蕾舞者系列"], ["塞尚", "「現代藝術之父」，靜物與聖維克多山"], ["梵谷", "《星夜》《向日葵》"], ["高更", "大溪地題材，《我們從何處來？我們是誰？我們往何處去？》"], ["秀拉", "點描法，《大碗島的星期天下午》"], ["羅特列克", "巴黎紅磨坊海報與夜生活"]], "現代": [["畢卡索", "立體派，《格爾尼卡》《亞維農的少女》"], ["馬諦斯", "野獸派，《舞蹈》、晚年剪紙作品"], ["達利", "超現實主義，《記憶的堅持》（軟掉的時鐘）"], ["米羅", "西班牙超現實主義，童趣符號與鮮豔色塊"], ["康丁斯基", "抽象藝術先驅"], ["蒙德里安", "紅黃藍與黑線格子構成"], ["克林姆", "維也納分離派，金色的《吻》"], ["孟克", "《吶喊》"], ["夏卡爾", "夢幻色彩，漂浮的戀人"], ["安迪沃荷", "普普藝術，康寶濃湯罐、瑪麗蓮夢露"], ["波洛克", "抽象表現主義，滴畫"], ["芙烈達卡蘿|卡蘿", "墨西哥畫家，強烈的自畫像"], ["馬格利特", "比利時超現實，《人子》（臉前的蘋果）"], ["巴斯奇亞", "塗鴉起家的新表現主義畫家"]], "東亞": [["葛飾北齋|北齋", "浮世繪，《神奈川沖浪裏》"], ["歌川廣重", "浮世繪風景，《東海道五十三次》"], ["草間彌生", "圓點、南瓜、無限鏡屋"], ["奈良美智", "大眼睛、表情倔強的小孩"], ["齊白石", "寫意花鳥，以畫蝦聞名"], ["張大千", "潑墨潑彩山水"], ["徐悲鴻", "奔馬"], ["陳澄波", "台灣油畫先驅，《嘉義街外》"], ["席德進", "台灣水彩山水與民俗題材"], ["吳冠中", "融合水墨與西方形式，江南水鄉"]]}, "科學家": {"物理": [["牛頓", "萬有引力、三大運動定律、微積分"], ["愛因斯坦", "相對論、E=mc²，以光電效應獲諾貝爾獎"], ["伽利略", "望遠鏡觀測天體，近代實驗科學之父"], ["法拉第", "電磁感應，發電機原理"], ["馬克士威", "統一電與磁的馬克士威方程組"], ["波耳", "原子模型，量子力學奠基者之一"], ["海森堡", "測不準原理"], ["薛丁格", "波動方程式、「薛丁格的貓」"], ["費曼", "量子電動力學、費曼圖"], ["霍金", "黑洞輻射，《時間簡史》"], ["普朗克", "量子論之父，普朗克常數"], ["狄拉克", "狄拉克方程式，預言反物質"]], "化學": [["居禮夫人|瑪麗居禮", "放射性研究，兩度獲諾貝爾獎"], ["拉瓦節", "近代化學之父，質量守恆"], ["門得列夫", "元素週期表"], ["諾貝爾", "發明矽藻土炸藥，遺產設立諾貝爾獎"], ["道耳頓", "原子說"], ["波以耳", "氣體壓力與體積成反比（波以耳定律）"]], "生物・醫學": [["達爾文", "天擇演化論，《物種起源》"], ["孟德爾", "豌豆實驗，遺傳學之父"], ["巴斯德", "巴氏殺菌法、狂犬病疫苗"], ["弗萊明", "發現青黴素"], ["華生", "與克里克提出 DNA 雙螺旋結構"], ["克里克", "DNA 雙螺旋結構共同發現者"], ["珍古德", "野生黑猩猩研究"], ["南丁格爾", "現代護理奠基者，也是統計圖表應用先驅"]], "數學・天文": [["哥白尼", "日心說"], ["克卜勒", "行星運動三定律"], ["歐幾里得", "《幾何原本》"], ["阿基米德", "浮力原理、槓桿原理"], ["畢達哥拉斯", "畢氏定理"], ["高斯", "「數學王子」，常態分布"], ["歐拉", "歐拉公式 e^iπ + 1 = 0"], ["圖靈", "電腦科學之父，圖靈測試、破解恩尼格瑪密碼"], ["哈伯", "發現宇宙膨脹（哈伯定律）"], ["笛卡兒", "解析幾何、「我思故我在」"], ["帕斯卡", "帕斯卡原理（流體壓力）、機械計算機"]], "發明家": [["愛迪生", "留聲機、實用電燈泡"], ["特斯拉", "交流電系統"], ["貝爾", "電話"], ["萊特兄弟", "第一架成功的動力飛機"], ["瓦特", "改良蒸汽機，功率單位以他命名"], ["富蘭克林", "風箏實驗、避雷針"]]}, "經濟用語": {"總體經濟": [["通貨膨脹|通膨", "物價普遍持續上漲，同樣的錢買得更少"], ["通貨緊縮|通縮", "物價普遍下跌，常伴隨需求疲弱"], ["GDP|國內生產毛額", "一國一段期間內生產的最終商品與服務總值"], ["失業率", "想工作卻找不到工作的人占勞動力的比例"], ["經濟衰退", "經濟活動明顯下滑；常見判斷是 GDP 連續兩季負成長"], ["停滯性通膨|停滯性通貨膨脹", "經濟停滯和高通膨同時發生"], ["景氣循環", "擴張、高峰、衰退、谷底反覆循環"], ["CPI|消費者物價指數", "一籃子消費品的價格變化，通膨的主要指標"], ["軟著陸", "壓下通膨，又沒讓經濟陷入衰退"]], "貨幣政策": [["升息", "調高利率，抑制借貸與通膨"], ["降息", "調低利率，刺激借貸與景氣"], ["量化寬鬆|QE", "央行大量買進債券，向市場釋出資金"], ["縮表", "央行縮減資產負債表，把資金收回"], ["基準利率", "央行設定的政策利率，牽動各種利率"], ["央行|中央銀行", "負責貨幣政策，穩定物價與金融"], ["貨幣供給", "流通中的貨幣總量，常見指標有 M1、M2"], ["匯率", "兩種貨幣的兌換比例"], ["聯準會|Fed", "美國的中央銀行體系"]], "金融市場": [["牛市", "長期上漲的市場"], ["熊市", "長期下跌的市場，常指從高點跌超過 20%"], ["本益比", "股價除以每股盈餘，衡量股價貴不貴"], ["殖利率", "每年配息或債息除以價格，代表報酬率"], ["市值", "股價乘以發行股數"], ["股息|股利", "公司把盈餘分給股東"], ["ETF", "在交易所買賣的指數型基金"], ["期貨", "約定未來以特定價格買賣的合約"], ["選擇權", "未來以特定價格買或賣的「權利」，不是義務"], ["槓桿", "借錢或用保證金放大部位，盈虧一起放大"], ["做空|放空", "先借來賣出，等價格下跌再買回賺差價"], ["泡沫", "資產價格遠高於基本價值"], ["IPO", "首次公開發行股票，也就是公司上市"]], "個體經濟": [["供給", "生產者在各種價格下願意賣出的數量"], ["需求", "消費者在各種價格下願意買的數量"], ["邊際效用", "多消費一單位帶來的額外滿足，通常越來越少"], ["機會成本", "做選擇時放棄的最佳替代方案的價值"], ["沉沒成本", "已經付出、收不回的成本，不該影響之後的決策"], ["價格彈性|彈性", "需求量對價格變動有多敏感"], ["獨占|壟斷", "市場上只有一家賣方"], ["寡占", "市場由少數幾家公司主導"], ["外部性", "行為影響到第三方，卻沒反映在價格上，例如污染"], ["比較利益", "各自專做機會成本較低的事，交易後雙方都得利（李嘉圖）"], ["看不見的手", "亞當斯密：個人追求私利，市場會自然調配資源"]], "貿易・財政": [["關稅", "對進口商品課的稅"], ["貿易逆差", "進口大於出口"], ["貿易順差", "出口大於進口"], ["財政赤字", "政府支出大於收入"], ["公債", "政府發行的債券，向大眾借錢"], ["補貼", "政府給特定產業或消費者的金錢支援"], ["自由貿易", "降低關稅與貿易障礙"]]}, "作家": {"中文": [["魯迅", "《阿Q正傳》《狂人日記》"], ["張愛玲", "《傾城之戀》《金鎖記》"], ["金庸", "武俠小說，《射鵰英雄傳》《笑傲江湖》"], ["瓊瑤", "言情小說，《窗外》《還珠格格》"], ["三毛", "《撒哈拉的故事》"], ["白先勇", "《台北人》《孽子》"], ["余光中", "詩人，《鄉愁》"], ["莫言", "2012 年諾貝爾文學獎，《紅高粱家族》"], ["老舍", "《駱駝祥子》《茶館》"], ["沈從文", "《邊城》"], ["錢鍾書", "《圍城》"], ["龍應台", "《野火集》《大江大海一九四九》"], ["胡適", "新文化運動，提倡白話文"], ["蔣勳", "美學普及，《孤獨六講》"]], "日本": [["村上春樹", "《挪威的森林》《1Q84》"], ["東野圭吾", "推理小說，《嫌疑犯X的獻身》《白夜行》"], ["川端康成", "日本首位諾貝爾文學獎得主，《雪國》"], ["夏目漱石", "《我是貓》《心》"], ["太宰治", "《人間失格》"], ["芥川龍之介", "《羅生門》，芥川獎以他命名"], ["三島由紀夫", "《金閣寺》"], ["宮部美幸", "社會派推理，《火車》《模仿犯》"], ["吉本芭娜娜", "《廚房》"]], "英美": [["莎士比亞", "《哈姆雷特》《羅密歐與茱麗葉》"], ["狄更斯", "《孤雛淚》《小氣財神》"], ["珍奧斯汀|奧斯汀", "《傲慢與偏見》"], ["海明威", "《老人與海》"], ["馬克吐溫", "《湯姆歷險記》"], ["歐威爾", "《一九八四》《動物農莊》"], ["費茲傑羅", "《大亨小傳》"], ["JK羅琳|羅琳", "《哈利波特》"], ["托爾金", "《魔戒》《哈比人》"], ["史蒂芬金", "恐怖小說，《牠》《鬼店》"]], "歐陸・拉美": [["托爾斯泰", "《戰爭與和平》《安娜・卡列尼娜》"], ["杜斯妥也夫斯基", "《罪與罰》《卡拉馬助夫兄弟們》"], ["卡夫卡", "《變形記》"], ["雨果", "《悲慘世界》《鐘樓怪人》"], ["卡繆", "《異鄉人》《鼠疫》"], ["歌德", "《浮士德》《少年維特的煩惱》"], ["塞萬提斯", "《唐吉訶德》"], ["馬奎斯", "魔幻寫實，《百年孤寂》"], ["赫曼赫塞|赫塞", "《流浪者之歌》《徬徨少年時》"], ["昆德拉", "《生命中不能承受之輕》"]]}, "作曲家": {"巴洛克": [["巴哈", "「音樂之父」，《G弦之歌》《平均律鋼琴曲集》"], ["韓德爾", "神劇《彌賽亞》（〈哈利路亞〉大合唱）"], ["韋瓦第", "《四季》"], ["帕海貝爾", "《D大調卡農》"]], "古典": [["莫札特", "神童，歌劇《魔笛》、《小夜曲》"], ["海頓", "「交響曲之父」，《驚愕交響曲》"], ["貝多芬", "《命運》《第九號交響曲》，失聰後仍持續創作"]], "浪漫": [["蕭邦", "「鋼琴詩人」，夜曲、波蘭舞曲"], ["舒伯特", "「歌曲之王」，《魔王》《鱒魚》"], ["舒曼", "《兒時情景》（〈夢幻曲〉）"], ["李斯特", "鋼琴炫技，《匈牙利狂想曲》《鐘》"], ["布拉姆斯", "《搖籃曲》《匈牙利舞曲》"], ["柴可夫斯基", "芭蕾《天鵝湖》《胡桃鉗》"], ["華格納", "樂劇《尼伯龍根的指環》"], ["威爾第", "歌劇《茶花女》《阿依達》"], ["普契尼", "歌劇《杜蘭朵》《波希米亞人》"], ["德佛札克", "《新世界交響曲》"], ["孟德爾頌", "《仲夏夜之夢》（〈結婚進行曲〉）"], ["史特勞斯", "小約翰・史特勞斯，「圓舞曲之王」，《藍色多瑙河》"]], "近現代": [["德布西", "印象派音樂，《月光》"], ["拉威爾", "《波麗露》"], ["史特拉汶斯基", "芭蕾《春之祭》"], ["拉赫曼尼諾夫", "《第二號鋼琴協奏曲》"], ["馬勒", "大型交響曲，《大地之歌》"], ["蕭士塔高維契", "蘇聯作曲家，《第五號交響曲》"], ["普羅高菲夫", "《彼得與狼》、芭蕾《羅密歐與茱麗葉》"], ["葛利格", "《皮爾金組曲》（〈清晨〉〈山大王的宮殿〉）"], ["薩提", "《吉諾佩第》"], ["西貝流士", "《芬蘭頌》"]], "影視・當代": [["久石讓", "宮崎駿動畫配樂"], ["漢斯季默", "《獅子王》《全面啟動》配樂"], ["約翰威廉斯", "《星際大戰》《侏羅紀公園》配樂"], ["坂本龍一", "《末代皇帝》配樂（奧斯卡）、《Merry Christmas Mr. Lawrence》"], ["菲利普格拉斯", "極簡主義音樂"]]}, "國家": {"東亞・東南亞": [["日本", "首都：東京"], ["韓國", "首都：首爾"], ["中國", "首都：北京"], ["台灣", "首都：台北"], ["蒙古", "首都：烏蘭巴托"], ["越南", "首都：河內"], ["泰國", "首都：曼谷"], ["菲律賓", "首都：馬尼拉"], ["印尼", "首都：雅加達（新首都努山塔拉建設中）"], ["馬來西亞", "首都：吉隆坡"], ["新加坡", "城市國家"], ["柬埔寨", "首都：金邊；吳哥窟所在地"], ["緬甸", "首都：奈比多"], ["寮國", "首都：永珍"]], "南亞・中東": [["印度", "首都：新德里"], ["巴基斯坦", "首都：伊斯蘭馬巴德"], ["孟加拉", "首都：達卡"], ["尼泊爾", "首都：加德滿都"], ["斯里蘭卡", "官方首都：斯里賈亞瓦德納普拉科特；最大城：可倫坡"], ["沙烏地阿拉伯", "首都：利雅德"], ["伊朗", "首都：德黑蘭"], ["伊拉克", "首都：巴格達"], ["以色列", "政府設於耶路撒冷（國際地位有爭議）；經濟中心：特拉維夫"], ["土耳其", "首都：安卡拉；最大城：伊斯坦堡"], ["阿聯|阿拉伯聯合大公國", "首都：阿布達比；最大城：杜拜"], ["卡達", "首都：杜哈"], ["約旦", "首都：安曼"]], "歐洲": [["英國", "首都：倫敦"], ["法國", "首都：巴黎"], ["德國", "首都：柏林"], ["義大利", "首都：羅馬"], ["西班牙", "首都：馬德里"], ["葡萄牙", "首都：里斯本"], ["荷蘭", "首都：阿姆斯特丹"], ["比利時", "首都：布魯塞爾"], ["瑞士", "聯邦政府所在地：伯恩"], ["奧地利", "首都：維也納"], ["瑞典", "首都：斯德哥爾摩"], ["挪威", "首都：奧斯陸"], ["芬蘭", "首都：赫爾辛基"], ["丹麥", "首都：哥本哈根"], ["冰島", "首都：雷克雅維克"], ["波蘭", "首都：華沙"], ["希臘", "首都：雅典"], ["愛爾蘭", "首都：都柏林"], ["捷克", "首都：布拉格"], ["匈牙利", "首都：布達佩斯"], ["烏克蘭", "首都：基輔"], ["俄羅斯", "首都：莫斯科"], ["克羅埃西亞", "首都：札格雷布"]], "美洲": [["美國", "首都：華盛頓特區"], ["加拿大", "首都：渥太華"], ["墨西哥", "首都：墨西哥城"], ["巴西", "首都：巴西利亞"], ["阿根廷", "首都：布宜諾斯艾利斯"], ["智利", "首都：聖地牙哥"], ["秘魯", "首都：利馬"], ["哥倫比亞", "首都：波哥大"], ["古巴", "首都：哈瓦那"], ["牙買加", "首都：京斯敦"]], "非洲・大洋洲": [["埃及", "首都：開羅"], ["南非", "三個首都，行政首都：普利托利亞"], ["奈及利亞", "首都：阿布加"], ["肯亞", "首都：奈洛比"], ["衣索比亞", "首都：阿迪斯阿貝巴"], ["摩洛哥", "首都：拉巴特"], ["迦納", "首都：阿克拉"], ["坦尚尼亞", "首都：杜篤瑪；最大城：三蘭港"], ["澳洲", "首都：坎培拉"], ["紐西蘭", "首都：威靈頓"], ["斐濟", "首都：蘇瓦"]]}, "前端技術詞": {"React Hooks": [["useState", "在元件中保存狀態，更新後重新渲染"], ["useEffect", "處理副作用，例如抓資料、訂閱事件"], ["useMemo", "快取計算結果，依賴不變就不重算"], ["useCallback", "快取函式參照，避免子元件不必要的重繪"], ["useRef", "保存不觸發重繪的可變值，或取得 DOM 節點"], ["useContext", "讀取 Context，避免層層傳 props"], ["useReducer", "用 reducer 管理較複雜的狀態邏輯"], ["useLayoutEffect", "在瀏覽器繪製前同步執行，用於量測版面"], ["useId", "產生穩定的唯一 ID，SSR 也一致"], ["useTransition", "把狀態更新標記為非緊急，保持介面流暢"], ["useDeferredValue", "延後更新某個值，讓緊急更新先跑"], ["useSyncExternalStore", "安全訂閱外部的 store"], ["useImperativeHandle", "自訂父元件透過 ref 能呼叫的方法"], ["useOptimistic", "操作完成前先顯示預期結果（React 19）"], ["useActionState", "管理表單 action 的狀態與結果（React 19）"]], "瀏覽器 API": [["fetch", "發送 HTTP 請求，回傳 Promise"], ["localStorage", "持久的鍵值儲存，同步 API，容量約 5MB"], ["sessionStorage", "只在當前分頁有效的鍵值儲存"], ["IntersectionObserver", "偵測元素進出視窗，用於懶載入、無限捲動"], ["ResizeObserver", "監聽元素尺寸變化"], ["MutationObserver", "監聽 DOM 結構或屬性的變化"], ["requestAnimationFrame", "在下一次重繪前執行，做流暢動畫"], ["Web Worker", "在背景執行緒跑重運算，不卡主執行緒"], ["WebSocket", "與伺服器維持雙向即時連線"], ["Service Worker", "攔截網路請求、離線快取，PWA 的核心"], ["IndexedDB", "瀏覽器內建的非同步物件資料庫"], ["History API", "pushState 等操作網址歷史，SPA 路由的基礎"], ["Clipboard API", "非同步讀寫剪貼簿"], ["AbortController", "取消 fetch 等非同步操作"]], "效能": [["debounce", "停止觸發一段時間後才執行，例如搜尋框輸入"], ["throttle", "固定時間內最多執行一次，例如捲動事件"], ["lazy loading", "等到需要時才載入資源"], ["code splitting", "把 bundle 拆開，按需載入"], ["tree shaking", "打包時移除沒用到的程式碼"], ["memoization", "快取函式結果，相同輸入直接回傳"], ["virtualization", "長列表只渲染畫面上看得到的項目"], ["prefetch", "預先抓取之後可能用到的資源"], ["LCP", "最大內容繪製時間（Core Web Vitals）"], ["CLS", "累積版面位移，衡量畫面跳動（Core Web Vitals）"], ["INP", "互動到下一次繪製的延遲（Core Web Vitals）"], ["TTFB", "從發出請求到收到第一個位元組的時間"], ["hydration", "在伺服器產生的 HTML 上掛載事件與狀態"]], "架構・工具": [["SSR", "伺服器端渲染"], ["SSG", "建置時預先產生靜態頁面"], ["CSR", "客戶端渲染，由瀏覽器執行 JS 產生畫面"], ["micro frontend", "把前端拆成可獨立開發、部署的模組"], ["monorepo", "多個專案放在同一個 repo 管理"], ["design system", "共用的元件與設計規範"], ["state management", "跨元件的狀態管理，例如 Redux、Zustand"], ["webpack", "模組打包工具"], ["Vite", "基於原生 ES modules 的快速開發與建置工具"], ["TypeScript", "加上靜態型別的 JavaScript"], ["ESLint", "程式碼靜態檢查工具"], ["Storybook", "獨立開發、展示元件的工具"]]}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).toLowerCase().replace(/[\s·・\-_.。，,、]/g,'');
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let hist=load('flu.hist',[]),rev=load('flu.rev',[]),my=load('flu.my',{}),who=load('flu.who','');
+let cat='畫家',mode='voice',dur=60;
+let showDesc=load('flu.desc',false),hitW=new Set();
+let left=0,timer=null,count=0,typed=[],marked=new Set();
+const items=c=>{const b=BANK[c],out=[];if(b)for(const d in b)for(const[w,desc]of b[d])out.push({d,w:w.split('|')[0],al:w.split('|').map(norm),desc});for(const m of(my[c]||[]))if(!out.some(o=>o.al.includes(norm(m.w))))out.push({d:m.d||'我加的',w:m.w,al:[norm(m.w)],desc:m.desc||'',mine:1});return out};
+const descOf=(c,w)=>{const it=items(c).find(i=>i.w===w);return it?it.desc:''};
+const drawers=c=>[...new Set(items(c).map(i=>i.d))];
+const matchItem=(c,ans)=>{const a=norm(ans);if(!a)return null;return items(c).find(it=>it.al.some(x=>x===a||(a.length>=2&&x.length>=2&&(x.includes(a)||a.includes(x)))))||null};
+
+function renderCats(){
+  $('cats').innerHTML=[...Object.keys(BANK),...Object.keys(my).filter(k=>!BANK[k]&&my[k].length)].map(c=>`<button class="chip" data-c="${esc(c)}" aria-pressed="${c===cat&&!$('customCat').value.trim()}">${esc(c)}</button>`).join('');
+}
+function updRev(){$('revN').textContent=rev.length?` (${rev.length})`:''}
+function show(v){for(const id of['vSetup','vPlay','vResult','vReview','vMine','vLog','vBrowse'])$(id).hidden=id!==v}
+function tab(t){
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  if(timer){clearInterval(timer);timer=null}
+  if(t==='play')show('vSetup');if(t==='review'){renderRev();show('vReview')}if(t==='log'){renderLog();show('vLog')}if(t==='mine'){renderMine();show('vMine')}
+}
+function drawersHTML(){
+  const ds=drawers(cat);
+  if(!ds.length)return '<b>這個類別還沒有抽屜</b><p class="note">試著自己拆：時代、地區、用途、字首……每一格各想幾個。</p>';
+  return `<b>試著逐格找：</b><ul>${ds.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`;
+}
+function start(){
+  const cc=$('customCat').value.trim();if(cc)cat=cc;
+  count=0;typed=[];marked=new Set();left=dur;
+  $('pCat').textContent=cat;$('cnt').textContent='0';$('said').innerHTML='';
+  $('voiceBox').hidden=mode!=='voice';$('typeBox').hidden=mode!=='type';
+  $('drawers').hidden=true;$('drawers').innerHTML=drawersHTML();
+  tick();show('vPlay');
+  if(mode==='type')setTimeout(()=>$('ansIn').focus(),50);
+  timer=setInterval(()=>{left--;tick();if(left<=0)finish()},1000);
+}
+function tick(){
+  $('secs').textContent=Math.max(left,0);
+  $('arc').setAttribute('stroke-dashoffset',(326.73*(1-left/dur)).toFixed(2));
+  $('arc').setAttribute('stroke',left<=10?'var(--yel)':'var(--red)');
+}
+function setCount(n){count=Math.max(0,n);$('cnt').textContent=count}
+function finish(){
+  clearInterval(timer);timer=null;
+  try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}
+  const prev=hist.filter(h=>h.c===cat);
+  const best=prev.reduce((m,h)=>Math.max(m,h.n),0);
+  const last=prev.length?prev[prev.length-1].n:null;
+  const d=new Date();
+  hist.push({c:cat,n:count,s:dur,m:mode,t:`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`});
+  store('flu.hist',hist);
+  $('rBig').textContent=`${dur} 秒說出 ${count} 個`;
+  let cmp=prev.length?`上次 ${last} 個・最佳 ${best} 個`:'第一次練這個類別，這就是你的基準線。';
+  if(prev.length&&count>best)cmp=`新紀錄！比之前最佳多 ${count-best} 個`;
+  $('rCmp').innerHTML=prev.length&&count>best?`<b>${esc(cmp)}</b>`:esc(cmp);
+  hitW=new Set(typed.filter(x=>x.it).map(x=>x.it.w));
+  $('rMine').innerHTML=mode==='type'&&typed.length?`<div class="lbl">你答的（綠色＝題庫內，其他也算數）</div><div class="said">${typed.map(x=>`<span class="${x.it?'hit':''}">${esc(x.a)}</span>`).join('')}</div>`:'';
+  const ds=drawers(cat);
+  $('rBankWrap').hidden=!ds.length;$('toast').textContent='';$('toast2').textContent='';
+  const cand=typed.filter(x=>!x.it).map(x=>x.a);
+  $('candWrap').hidden=!cand.length;
+  $('cand').innerHTML=cand.map(a=>`<button data-a="${esc(a)}" aria-pressed="false">${esc(a)}</button>`).join('');
+  $('addW').value='';$('addD').value='';
+  $('showDesc').checked=showDesc;marked=new Set();renderBank();
+  show('vResult');
+}
+function renderBank(){
+  const ds=drawers(cat);
+  if(ds.length){
+    $('rBankLbl').textContent=mode==='type'?'沒說到的。點一下標星＝「明明知道卻沒想到」':'題庫全部列出。點一下標星＝「明明知道卻沒想到」';
+    $('rBank').innerHTML=ds.map(d=>{
+      const ws=items(cat).filter(it=>it.d===d);
+      const btn=it=>hitW.has(it.w)?`<button class="got" disabled>✓ ${esc(it.w)}</button>`:`<button data-w="${esc(it.w)}" data-d="${esc(d)}" aria-pressed="${marked.has(d+'\u0001'+it.w)}">${marked.has(d+'\u0001'+it.w)?'★ ':''}${esc(it.w)}</button>`;
+      return `<div class="grp"><h3>${esc(d)}</h3>${showDesc?ws.map(it=>`<div class="it">${btn(it)}<span>${esc(it.desc||'（還沒有簡介）')}</span></div>`).join(''):`<div class="miss">${ws.map(btn).join('')}</div>`}</div>`}).join('');
+  }
+}
+function renderRev(){
+  updRev();
+  if(!rev.length){$('revList').innerHTML='<div class="empty">目前沒有要複習的。練習完把「明明知道卻沒想到」的標星，就會出現在這裡。</div>';return}
+  $('revList').innerHTML=rev.map((r,i)=>`<div class="card"><div class="q"><small>${esc(r.c)}・${esc(r.d)}</small><span class="w" data-i="${i}" hidden>${esc(r.w)}</span><span class="ds" hidden>${esc(descOf(r.c,r.w))}</span><span class="hid">想到了嗎？</span></div><button data-act="show" data-i="${i}">揭曉</button><button data-act="done" data-i="${i}">記得了 ✓</button></div>`).join('');
+}
+function renderLog(){
+  const by={};for(const h of hist){if(!by[h.c]||h.n>by[h.c])by[h.c]=h.n}
+  const ks=Object.keys(by);const mx=Math.max(1,...Object.values(by));
+  $('bars').innerHTML=ks.length?ks.map(k=>`<div class="r"><span>${esc(k)}</span><span class="t"><i style="width:${(by[k]/mx*100).toFixed(1)}%"></i></span><span class="n">${by[k]}</span></div>`).join(''):'<div class="empty">還沒有紀錄，先玩一輪吧。</div>';
+  $('hist').innerHTML=hist.slice(-15).reverse().map(h=>`<div class="hist">${esc(h.t)}　${esc(h.c)}　${h.s} 秒　<b style="color:var(--ink)">${h.n}</b> 個　${h.m==='voice'?'說出聲':'打字'}</div>`).join('');
+}
+
+$('cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;$('customCat').value='';renderCats()});
+$('customCat').addEventListener('input',renderCats);
+$('modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;mode=b.dataset.mode;$('modeSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('timeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;dur=+b.dataset.t;$('timeSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)});
+$('start').addEventListener('click',start);
+$('plus').addEventListener('click',()=>setCount(count+1));
+$('minus').addEventListener('click',()=>setCount(count-1));
+const toggleHint=()=>{$('drawers').hidden=!$('drawers').hidden};
+$('hintBtn').addEventListener('click',toggleHint);$('hintBtn2').addEventListener('click',toggleHint);
+$('stop').addEventListener('click',finish);
+$('ansForm').addEventListener('submit',e=>{
+  e.preventDefault();const a=$('ansIn').value.trim();$('ansIn').value='';if(!a)return;
+  if(typed.some(x=>norm(x.a)===norm(a)))return;
+  const it=matchItem(cat,a);
+  if(it&&typed.some(x=>x.it&&x.it.w===it.w))return;
+  typed.push({a,it});setCount(typed.length);
+  $('said').insertAdjacentHTML('beforeend',`<span class="${it?'hit':''}">${esc(a)}</span>`);
+});
+$('rBank').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const k=b.dataset.d+'\u0001'+b.dataset.w;const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);b.textContent=(on?'★ ':'')+b.dataset.w;on?marked.add(k):marked.delete(k)});
+$('saveRev').addEventListener('click',()=>{
+  let n=0;for(const k of marked){const[d,w]=k.split('\u0001');if(!rev.some(r=>r.c===cat&&r.w===w)){rev.push({c:cat,d,w});n++}}
+  store('flu.rev',rev);updRev();marked=new Set();
+  $('rBank').querySelectorAll('[aria-pressed=true]').forEach(b=>{b.setAttribute('aria-pressed','false');b.textContent=b.dataset.w});
+  $('toast').textContent=n?`已加入 ${n} 個到複習清單，明天先試著自己想起來。`:'沒有新的標星項目。';
+});
+$('again').addEventListener('click',start);
+$('back').addEventListener('click',()=>{renderCats();show('vSetup')});
+$('revList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const i=+b.dataset.i;
+  if(b.dataset.act==='show'){const c=b.closest('.card');c.querySelector('.w').hidden=false;c.querySelector('.ds').hidden=false;c.querySelector('.hid').hidden=true}
+  else{rev.splice(i,1);store('flu.rev',rev);renderRev()}
+});
+function renderMine(){
+  $('submitter').value=who;
+  const ks=Object.keys(my).filter(k=>my[k].length);
+  if(!ks.length){$('mineList').innerHTML='<div class="empty">還沒有自己加的詞。練習結束後可以在結果頁加入。</div>';return}
+  $('mineList').innerHTML=ks.map(k=>`<div class="mcat"><h3>${esc(k)}<small>${my[k].length} 個・未提交 ${my[k].filter(m=>!m.s).length}</small></h3><div class="wl">${my[k].map((m,i)=>`<span class="${m.s?'sent':''}">${esc(m.w)}${m.d?`<small style="color:var(--mute)">｜${esc(m.d)}</small>`:''}${m.desc?`<small style="color:var(--mute)">：${esc(m.desc)}</small>`:''}<button data-del="${i}" data-k="${esc(k)}" aria-label="刪除 ${esc(m.w)}">×</button></span>`).join('')}</div><div class="sub"><button class="send" data-send="${esc(k)}">送到共用題庫</button><button data-copy="${esc(k)}">複製提交內容</button></div><div class="toast" data-t="${esc(k)}"></div></div>`).join('');
+}
+// 一個類別要提交的詞：還沒提交過的；全部都提交過就整批重送
+const pending=k=>{const ws=my[k].filter(m=>!m.s);return ws.length?ws:my[k]};
+function submitText(k,pend){
+  const byD={};for(const m of pend)(byD[m.d||'未分類']=byD[m.d||'未分類']||[]).push(m.desc?`${m.w}：${m.desc}`:`${m.w}（未附簡介）`);
+  return `類別：${BANK[k]?k:'其他（新類別：'+k+'）'}\n`+Object.entries(byD).map(([d,a])=>`【${d}】\n`+a.join('\n')).join('\n');
+}
+function addMine(c,ws,d){
+  my[c]=my[c]||[];let n=0;
+  for(const raw of ws){const m=raw.trim().match(/^([^：:]+)[：:]?(.*)$/);if(!m)continue;const t=m[1].trim(),desc=m[2].trim();if(!t)continue;
+    const ex=(my[c]||[]).find(x=>norm(x.w)===norm(t));if(ex){if(desc&&!ex.desc){ex.desc=desc;n++}continue}
+    if(items(c).some(it=>it.al.includes(norm(t))))continue;my[c].push({w:t,d:d||'',desc});n++}
+  store('flu.my',my);return n;
+}
+$('cand').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);b.textContent=(on?'✓ ':'')+b.dataset.a});
+$('addMine').addEventListener('click',()=>{
+  const ws=[...$('cand').querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.a).concat($('addW').value.split(/\n/).flatMap(l=>/[：:]/.test(l)?[l]:l.split(/[、,，]/)));
+  const n=addMine(cat,ws,$('addD').value.trim());
+  $('cand').querySelectorAll('[aria-pressed=true]').forEach(b=>b.remove());$('addW').value='';
+  $('toast2').textContent=n?`已加入 ${n} 個詞到「${cat}」的個人題庫。`:'沒有新詞（可能已經在題庫裡）。';
+});
+$('mineList').addEventListener('click',async e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){my[del.dataset.k].splice(+del.dataset.del,1);store('flu.my',my);renderMine();return}
+  const cp=e.target.closest('[data-copy]');
+  if(cp){
+    const k=cp.dataset.copy,txt=submitText(k,pending(k));
+    const t=document.querySelector(`[data-t="${CSS.escape(k)}"]`);
+    try{await navigator.clipboard.writeText(txt);t.className='toast';t.textContent='已複製。'}catch(err){t.className='toast';t.textContent='無法自動複製，請手動複製：'+txt}
+    return;
+  }
+  const sd=e.target.closest('[data-send]');
+  if(sd){
+    const k=sd.dataset.send,pend=pending(k),t=document.querySelector(`[data-t="${CSS.escape(k)}"]`);
+    const fail=m=>{t.className='toast err';t.textContent=m;sd.disabled=false};
+    if(!SUBMIT_ENDPOINT){fail('共用題庫還沒開放提交，可以先按「複製提交內容」。');return}
+    const ds=[...new Set(pend.map(m=>m.d).filter(Boolean))];
+    const body={category:BANK[k]?k:'其他',newCategory:BANK[k]?'':k,drawer:ds.length===1?ds[0]:'',words:pend.map(m=>m.w).join('、'),content:submitText(k,pend),submitter:who,website:$('hpWebsite').value};
+    sd.disabled=true;t.className='toast';t.textContent='送出中…';
+    try{
+      const r=await fetch(SUBMIT_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok||!j.ok)throw new Error(j.error||'送出失敗');
+      for(const m of pend)m.s=true;store('flu.my',my);renderMine();
+      const t2=document.querySelector(`[data-t="${CSS.escape(k)}"]`);if(t2)t2.textContent=`已送出 ${pend.length} 個詞，審核通過後會加進共用題庫。謝謝！`;
+    }catch(err){fail(`${err.message}，請稍後再試。`)}
+  }
+});
+$('saveName').addEventListener('click',()=>{who=$('submitter').value.trim().slice(0,50);store('flu.who',who);$('submitter').value=who});
+$('showDesc').addEventListener('change',e=>{showDesc=e.target.checked;store('flu.desc',showDesc);renderBank()});
+$('browse').addEventListener('click',()=>{
+  const cc=$('customCat').value.trim();const c=cc||cat;
+  $('bwTitle').textContent=c;
+  const ds=drawers(c);
+  $('bwList').innerHTML=ds.length?ds.map(d=>`<div class="grp"><h3>${esc(d)}</h3>${items(c).filter(i=>i.d===d).map(i=>`<div class="it"><b>${esc(i.w)}</b><span>${esc(i.desc||'（還沒有簡介）')}</span></div>`).join('')}</div>`).join(''):'<div class="empty">這個類別還沒有題庫。練習後加入自己的詞，就會出現在這裡。</div>';
+  show('vBrowse');try{window.scrollTo(0,0)}catch(e){}
+});
+$('bwBack').addEventListener('click',()=>show('vSetup'));
+renderCats();updRev();
+}
+</script>
+</body>
+</html>
